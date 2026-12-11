@@ -1,0 +1,3 @@
+vlans:
+  - { vlan_id: 10, name: WEB }
+  - { vlan_id: 99, name: MGMT }

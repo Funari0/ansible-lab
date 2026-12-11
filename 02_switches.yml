@@ -1,0 +1,113 @@
+- name: Basis-Konfiguration aller Switches
+  hosts: switches
+  gather_facts: false
+  tasks:
+    - name: Banner
+      cisco.ios.ios_banner:
+        banner: motd
+        text: "Konfiguriert durch Ansible - manuelle Aenderungen werden ueberschrieben"
+        state: present
+
+    - name: VLANs anlegen
+      cisco.ios.ios_vlans:
+        config: "{{ vlans }}"
+        state: merged
+
+    - name: EtherChannel (LACP) als Soll-Zustand
+      cisco.ios.ios_lag_interfaces:
+        config:
+          - name: "{{ item.name }}"
+            members: "{{ item.members }}"
+        state: merged
+      loop: "{{ port_channels }}"
+
+    - name: Trunk auf den Port-Channels (VLAN 99 immer erlauben, sonst sperrt ihr euch aus)
+      cisco.ios.ios_l2_interfaces:
+        config:
+          - name: "{{ item.name }}"
+            mode: trunk
+            trunk:
+              encapsulation: dot1q
+              allowed_vlans: ["10", "99"]
+        state: merged
+      loop: "{{ port_channels }}"
+
+    - name: Beschreibung der Port-Channels
+      cisco.ios.ios_interfaces:
+        config:
+          - name: "{{ item.name }}"
+            description: "{{ item.desc }}"
+            enabled: true
+        state: merged
+      loop: "{{ port_channels }}"
+
+    - name: Member-Ports aktiv (Selbstheilung nach Kabelausfall)
+      cisco.ios.ios_interfaces:
+        config:
+          - name: "{{ item.member }}"
+            enabled: true
+        state: merged
+      loop: "{{ port_channels | map(attribute='members') | flatten }}"
+
+    - name: Access-Ports fuer die Webserver
+      cisco.ios.ios_l2_interfaces:
+        config:
+          - name: "{{ item.name }}"
+            mode: access
+            access:
+              vlan: "{{ item.vlan }}"
+        state: merged
+      loop: "{{ access_ports }}"
+
+    - name: Beschreibung und Port aktiv
+      cisco.ios.ios_interfaces:
+        config:
+          - name: "{{ item.name }}"
+            description: "{{ item.desc }}"
+            enabled: true
+        state: merged
+      loop: "{{ access_ports }}"
+
+- name: Core-SW als Router fuer das Web-VLAN
+  hosts: Core-SW
+  gather_facts: false
+  tasks:
+    - name: IP-Routing einschalten
+      cisco.ios.ios_config:
+        lines:
+          - ip routing
+
+    - name: Gateway-Adresse fuer VLAN 10
+      cisco.ios.ios_l3_interfaces:
+        config:
+          - name: Vlan10
+            ipv4:
+              - address: 10.0.10.1/24
+        state: merged
+
+    - name: SVI Vlan10 aktivieren
+      cisco.ios.ios_interfaces:
+        config:
+          - name: Vlan10
+            description: Gateway WEB
+            enabled: true
+        state: merged
+
+    - name: Default-Route zum Control Node
+      cisco.ios.ios_static_routes:
+        config:
+          - address_families:
+              - afi: ipv4
+                routes:
+                  - dest: 0.0.0.0/0
+                    next_hops:
+                      - forward_router_address: 10.0.99.1
+        state: merged
+
+- name: Konfiguration speichern
+  hosts: switches
+  gather_facts: false
+  tasks:
+    - name: write memory, wenn sich etwas geaendert hat
+      cisco.ios.ios_config:
+        save_when: modified

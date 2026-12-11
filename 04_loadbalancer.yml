@@ -1,0 +1,27 @@
+- name: HAProxy auf dem Control Node
+  hosts: gateway
+  become: true
+  tasks:
+    - name: HAProxy installieren
+      ansible.builtin.apt:
+        name: haproxy
+        state: present
+
+    - name: Konfiguration aus Template
+      ansible.builtin.template:
+        src: templates/haproxy.cfg.j2
+        dest: /etc/haproxy/haproxy.cfg
+        validate: haproxy -c -f %s
+      notify: haproxy neu laden
+
+    - name: HAProxy laeuft
+      ansible.builtin.service:
+        name: haproxy
+        state: started
+        enabled: true
+
+  handlers:
+    - name: haproxy neu laden
+      ansible.builtin.service:
+        name: haproxy
+        state: reloaded

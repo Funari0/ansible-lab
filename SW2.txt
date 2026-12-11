@@ -1,0 +1,28 @@
+enable
+configure terminal
+hostname SW2
+no ip domain-lookup
+ip domain-name lab.local
+username admin privilege 15 secret Cisco123!
+vtp mode transparent
+vlan 99
+ name MGMT
+exit
+interface range GigabitEthernet1/0 - 1
+ description Po1-Core-SW
+ switchport trunk encapsulation dot1q
+ switchport mode trunk
+ channel-group 1 mode active
+exit
+interface Vlan99
+ ip address 10.0.99.4 255.255.255.0
+ no shutdown
+exit
+ip default-gateway 10.0.99.2
+crypto key generate rsa modulus 2048
+ip ssh version 2
+line vty 0 4
+ login local
+ transport input ssh
+end
+write memory

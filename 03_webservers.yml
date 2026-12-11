@@ -1,0 +1,71 @@
+- name: Webserver einrichten
+  hosts: webservers
+  become: true
+  serial: 1
+  tasks:
+    - name: Hostname setzen
+      ansible.builtin.hostname:
+        name: "{{ inventory_hostname }}"
+
+    - name: cloud-init soll Hostname und Netzwerk nicht zuruecksetzen
+      ansible.builtin.copy:
+        dest: /etc/cloud/cloud.cfg.d/99-lab.cfg
+        content: |
+          preserve_hostname: true
+          network: {config: disabled}
+
+    - name: Hostname in /etc/hosts
+      ansible.builtin.lineinfile:
+        path: /etc/hosts
+        regexp: '^127.0.1.1'
+        line: "127.0.1.1 {{ inventory_hostname }}"
+
+    - name: Netplan-Datei von cloud-init entfernen
+      ansible.builtin.file:
+        path: /etc/netplan/50-cloud-init.yaml
+        state: absent
+      notify: netplan anwenden
+
+    - name: Statische IP dauerhaft per Netplan
+      ansible.builtin.template:
+        src: templates/netplan-lab.yaml.j2
+        dest: /etc/netplan/60-lab.yaml
+        mode: "0600"
+      notify: netplan anwenden
+
+    - name: Netzwerk sofort anwenden (vor apt, sonst fehlt DNS)
+      ansible.builtin.meta: flush_handlers
+
+    - name: Deutschen Ubuntu-Mirror nutzen
+      ansible.builtin.replace:
+        path: /etc/apt/sources.list.d/ubuntu.sources
+        regexp: 'http://archive.ubuntu.com'
+        replace: 'http://de.archive.ubuntu.com'
+
+    - name: Keine Uebersetzungen laden (spart Download)
+      ansible.builtin.copy:
+        dest: /etc/apt/apt.conf.d/99no-translations
+        content: "Acquire::Languages \"none\";\n"
+
+    - name: nginx installieren
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Startseite aus Template
+      ansible.builtin.template:
+        src: templates/index.html.j2
+        dest: /var/www/html/index.html
+        mode: "0644"
+
+    - name: nginx laeuft und startet beim Boot
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+  handlers:
+    - name: netplan anwenden
+      ansible.builtin.command: netplan apply

@@ -1,0 +1,11 @@
+# Verwaltet von Ansible - Aenderungen werden ueberschrieben
+network:
+  version: 2
+  ethernets:
+    {{ lab_if }}:
+      addresses: [{{ ansible_host }}/24]
+      routes:
+        - to: default
+          via: {{ lab_gateway }}
+      nameservers:
+        addresses: {{ dns_servers | to_json }}

@@ -1,0 +1,12 @@
+port_channels:
+  - name: Port-channel1
+    desc: Po1-SW1
+    members:
+      - { member: GigabitEthernet0/1, mode: active }
+      - { member: GigabitEthernet0/2, mode: active }
+  - name: Port-channel2
+    desc: Po2-SW2
+    members:
+      - { member: GigabitEthernet1/0, mode: active }
+      - { member: GigabitEthernet1/1, mode: active }
+access_ports: []

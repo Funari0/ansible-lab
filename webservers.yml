@@ -1,0 +1,10 @@
+site_version: "1.0"
+
+# Netzwerk der Webserver (wird per Netplan-Template dauerhaft gesetzt)
+lab_if: ens3
+lab_gateway: 10.0.10.1
+# Blockt das Schulnetz externe DNS-Server, hier den DNS aus
+# "resolvectl dns ens3" auf dem Control Node eintragen.
+dns_servers:
+  - 172.22.33.1
+  - 172.22.33.11

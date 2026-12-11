@@ -1,0 +1,41 @@
+- name: Control Node als NAT-Gateway
+  hosts: gateway
+  become: true
+  tasks:
+    - name: IP-Forwarding aktivieren
+      ansible.posix.sysctl:
+        name: net.ipv4.ip_forward
+        value: "1"
+        sysctl_set: true
+        state: present
+
+    - name: nftables installieren
+      ansible.builtin.apt:
+        name: nftables
+        state: present
+
+    - name: NAT-Regel fuer das Lab-Netz
+      ansible.builtin.copy:
+        dest: /etc/nftables.conf
+        content: |
+          #!/usr/sbin/nft -f
+          flush ruleset
+          table ip nat {
+            chain postrouting {
+              type nat hook postrouting priority 100; policy accept;
+              ip saddr 10.0.0.0/16 oifname "{{ wan_if }}" masquerade
+            }
+          }
+      notify: nftables neu laden
+
+    - name: nftables aktiv und beim Boot starten
+      ansible.builtin.service:
+        name: nftables
+        state: started
+        enabled: true
+
+  handlers:
+    - name: nftables neu laden
+      ansible.builtin.service:
+        name: nftables
+        state: restarted

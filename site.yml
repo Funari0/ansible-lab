@@ -1,0 +1,4 @@
+- import_playbook: 01_gateway.yml
+- import_playbook: 02_switches.yml
+- import_playbook: 03_webservers.yml
+- import_playbook: 04_loadbalancer.yml
